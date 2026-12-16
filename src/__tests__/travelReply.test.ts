@@ -35,6 +35,11 @@ describe('getTravelReply', () => {
     expect(getTravelReply('서울 맛집', null).cityId).toBe(1);
   });
 
+  it('recognizes Mongolian and Burmese city names and common travel topics', () => {
+    expect(getTravelReply('Сөүлд ямар хоол идэх вэ?', null)).toMatchObject({ cityId: 1, kind: 'guide' });
+    expect(getTravelReply('ဆိုးလ်မှာ ဘတ်ဂျက် ဘယ်လောက်လိုပါသလဲ။', null)).toMatchObject({ cityId: 1, kind: 'estimate' });
+  });
+
   it('resolves English destination names that differ from the display label', () => {
     expect(getTravelReply('Nami Island', null).cityId).toBe(16);
   });

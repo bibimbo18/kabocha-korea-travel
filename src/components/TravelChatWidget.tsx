@@ -1,22 +1,29 @@
 import React, { FormEvent, useEffect, useRef, useState } from 'react';
 import { getTravelReply, TravelReplyKind } from '../utils/travelReply';
+import { useLanguage } from '../i18n/LanguageContext';
+import { TranslationKey } from '../i18n/translations';
 
 type ChatMessage = { id: number; role: 'assistant' | 'user'; text: string; kind?: TravelReplyKind };
-const quickQuestions = ['Đi đâu ở Seoul?', 'Busan nên ăn món gì?', 'Chi phí ở Jeju khoảng bao nhiêu?'];
-const replyLabels: Record<TravelReplyKind, string> = {
-  guide: 'Cẩm nang KABOCHA · không cập nhật trực tiếp',
-  estimate: 'Ước tính tham khảo · không phải báo giá',
-  unavailable: 'Không có dữ liệu thời gian thực',
-  clarification: 'Cần thêm thông tin',
+const quickQuestionKeys: TranslationKey[] = ['chat.quickSeoul', 'chat.quickBusan', 'chat.quickJeju'];
+const replyLabelKeys: Record<TravelReplyKind, TranslationKey> = {
+  guide: 'chat.guideLabel',
+  estimate: 'chat.estimateLabel',
+  unavailable: 'chat.unavailableLabel',
+  clarification: 'chat.clarificationLabel',
 };
 
 const TravelChatWidget: React.FC = () => {
+  const { language, t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [currentCityId, setCurrentCityId] = useState<number | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([{ id: 1, role: 'assistant', kind: 'guide', text: 'Xin chào! Mình có thể gợi ý món ăn, điểm tham quan, đi lại và ngân sách dựa trên cẩm nang KABOCHA. Bạn đang quan tâm thành phố nào?' }]);
+  const [messages, setMessages] = useState<ChatMessage[]>([{ id: 1, role: 'assistant', kind: 'guide', text: t('chat.greeting') }]);
   const messageListRef = useRef<HTMLDivElement>(null);
   const nextMessageId = useRef(2);
+
+  useEffect(() => {
+    setMessages((current) => current.map((message) => message.id === 1 ? { ...message, text: t('chat.greeting') } : message));
+  }, [language, t]);
 
   useEffect(() => {
     if (open && messageListRef.current) messageListRef.current.scrollTop = messageListRef.current.scrollHeight;
@@ -39,15 +46,15 @@ const TravelChatWidget: React.FC = () => {
   };
 
   return <div className="travel-chat-widget">
-    {open && <section className="travel-chat-panel" aria-label="Trợ lý du lịch KABOCHA">
-      <header className="travel-chat-header"><span className="travel-chat-avatar">🎒</span><div><strong>Trợ lý KABOCHA</strong><small>Gợi ý du lịch Hàn Quốc</small></div><button type="button" onClick={() => setOpen(false)} aria-label="Đóng khung chat">×</button></header>
-      <div className="travel-chat-messages" ref={messageListRef} role="log" aria-live="polite">{messages.map((message) => <div className={`travel-chat-message ${message.role}`} key={message.id}><p>{message.text}</p>{message.role === 'assistant' && message.kind && <small className={`travel-chat-source ${message.kind}`}>{replyLabels[message.kind]}</small>}</div>)}</div>
-      <div className="travel-chat-quick-prompts">{quickQuestions.map((question) => <button type="button" key={question} onClick={() => sendMessage(question)}>{question}</button>)}</div>
-      <form className="travel-chat-form" onSubmit={handleSubmit}><input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Hỏi về chuyến đi của bạn..." aria-label="Nhập câu hỏi"/><button type="submit" aria-label="Gửi tin nhắn" disabled={!draft.trim()}>➤</button></form>
-      <small className="travel-chat-note">Trả lời theo dữ liệu cẩm nang có sẵn; không kết nối API trực tiếp.</small>
+    {open && <section className="travel-chat-panel" aria-label={t('chat.title')}>
+      <header className="travel-chat-header"><span className="travel-chat-avatar">🎒</span><div><strong>{t('chat.title')}</strong><small>{t('chat.subtitle')}</small></div><button type="button" onClick={() => setOpen(false)} aria-label={t('chat.close')}>×</button></header>
+      <div className="travel-chat-messages" ref={messageListRef} role="log" aria-live="polite">{messages.map((message) => <div className={`travel-chat-message ${message.role}`} key={message.id}><p>{message.text}</p>{message.role === 'assistant' && message.kind && <small className={`travel-chat-source ${message.kind}`}>{t(replyLabelKeys[message.kind])}</small>}</div>)}</div>
+      <div className="travel-chat-quick-prompts">{quickQuestionKeys.map((key) => <button type="button" key={key} onClick={() => sendMessage(t(key))}>{t(key)}</button>)}</div>
+      <form className="travel-chat-form" onSubmit={handleSubmit}><input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={t('chat.input')} aria-label={t('chat.input')}/><button type="submit" aria-label={t('chat.send')} disabled={!draft.trim()}>➤</button></form>
+      <small className="travel-chat-note">{t('chat.disclosure')}</small>
     </section>}
-    <button className={`travel-chat-launcher${open ? ' is-open' : ''}`} type="button" onClick={() => setOpen((value) => !value)} aria-label={open ? 'Đóng trợ lý chat' : 'Mở trợ lý chat'} aria-expanded={open}>
-      <span>{open ? '×' : '✦'}</span>{!open && <b>Chat với KABOCHA</b>}
+    <button className={`travel-chat-launcher${open ? ' is-open' : ''}`} type="button" onClick={() => setOpen((value) => !value)} aria-label={open ? t('chat.close') : t('chat.open')} aria-expanded={open}>
+      <span>{open ? '×' : '✦'}</span>{!open && <b>{t('chat.launcherOpen')}</b>}
     </button>
   </div>;
 };

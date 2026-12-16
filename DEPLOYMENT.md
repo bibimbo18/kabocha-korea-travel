@@ -36,7 +36,7 @@ This project is a Vite static single-page application. Deployment publishes the 
 
 5. Keep the repository's `vercel.json`; it runs `npm ci`, builds `dist/`, and rewrites application routes to `/index.html`.
 6. Deploy a preview first. After verifying it, promote/deploy the production branch using the owner's chosen branch and domain settings.
-7. Record the real deployment URL only after opening and verifying it. No public URL is currently asserted by this guide.
+7. Record the real deployment URL only after opening and verifying it. The current reported production URL and checks are listed under **Current deployment status** below.
 
 ## Netlify
 
@@ -83,4 +83,21 @@ Use the actual provider URL and verify:
 
 ## Current deployment status
 
-The local build and hosting fallback configuration are present. No deployment was created or verified on Vercel or Netlify as part of this guide. A project owner or authorized collaborator must connect the GitHub repository and complete the provider-specific steps above.
+The deployment information below was supplied by the project owner. Public URL checks were also performed from this session on 2026-12-16.
+
+| Item | Status |
+| --- | --- |
+| Source repository | [github.com/bibimbo18/kabocha-korea-travel](https://github.com/bibimbo18/kabocha-korea-travel) |
+| Hosting provider | Vercel |
+| Production branch | `main` (reported by the owner) |
+| Public website | [https://kabocha-korea-travel.vercel.app/](https://kabocha-korea-travel.vercel.app/) |
+| HTTP checks | Homepage, `/planner`, `/destination/1`, `/destination/1/service/hotels`, a Myeongdong detail URL, and the favicon/map assets returned HTTP 200. |
+| Device/manual checks | The owner reports checking the homepage on iPhone and directly opening then refreshing `/planner` successfully. These device actions were not independently performed in this session. |
+
+The local checkout is on `main` and tracks `origin/main`; its latest visible commit is `43ba22b` (`Prepare KABOCHA Korea Travel project for deployment`). The Vercel build log was not available, so that commit is not asserted as the deployed SHA. This confirms the public site is reachable and the tested URLs respond; it does not independently confirm the project dashboard settings, every interactive feature, or all mobile layouts. No Netlify deployment is reported. Keep the post-deployment checklist above for ongoing verification.
+
+## Deployment steps used / owner follow-up
+
+The reported deployment is associated with the GitHub repository above, the Vercel provider, and its `main` branch. The repository's intended settings are `npm ci`, `npm run build`, and `dist/`, with Node.js 22.12+ and SPA rewrites from `vercel.json`. The exact dashboard actions and build log were not provided, so they are not represented as independently observed facts.
+
+For future updates, push reviewed changes to the owner-controlled GitHub repository and let the connected Vercel project build the configured production branch. Confirm the new deployment in Vercel and repeat route/asset checks before announcing a release. Never share account credentials or deployment tokens in project files or chat.

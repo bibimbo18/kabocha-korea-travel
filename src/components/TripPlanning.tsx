@@ -11,7 +11,12 @@ import { tripStyleOptions, tripStyleExperiences } from '../data/tripStyleCatalog
 import { RegionImage } from './RegionImage';
 import { googleDirections, googleRouteDirections, getBudgetBreakdown, formatKrw, getBudgetPlaces, naverSearch } from '../utils/travelHelpers';
 import { expenseCategories, expenseKinds, readBudgetTrackerResult, validateExpenseDraft, ExpenseDraft, ExpenseErrors, calculateBudgetSummary, removeBudgetExpense, upsertBudgetExpense, writeBudgetTracker } from '../utils/budgetTracker';
-import { getTravelDayCount, moveItineraryStop, readItineraryPlanResult, reconcileItineraryStops, validateItineraryStopDate, validateTravelDateRange, writeItineraryPlan } from '../utils/itinerary';
+import { getTravelDayCount, moveItineraryStop, reconcileItineraryStops, validateItineraryStopDate, validateTravelDateRange } from '../utils/itinerary';
+import { getDealStop } from '../utils/travelDeals';
+import { ImportedDealStop } from '../types/travelDeals';
+import { findTravelDeal } from '../data/travelDeals';
+import { readSharedItineraryResult, saveSharedPlannerPlan, SharedCityItinerary, subscribeToSharedItinerary } from '../utils/sharedItinerary';
+import { useLanguage } from '../i18n/LanguageContext';
 
 export const TripStylePicker: React.FC<{ city: string; selected: TripStyleKey; onSelect: (style: TripStyleKey) => void; places: NearbyPlace[]; customBudget: string }> = ({ city, selected, onSelect, places, customBudget }) => {
   const activeStyle = tripStyleOptions.find((style) => style.key === selected) || tripStyleOptions[0];
@@ -37,19 +42,30 @@ export const ServiceNavigation: React.FC<{ place: Destination; onOpen: (service:
   return <section className="service-navigation"><div className="service-navigation-heading"><p className="section-kicker">KHÁM PHÁ {place.name.toUpperCase()} THEO NHU CẦU</p><h2>Bạn muốn xem thông tin nào?</h2><p>Chọn một mục để mở trang hướng dẫn riêng.</p></div><div className="service-navigation-grid">{items.map((item, index) => <button className={`service-navigation-card service-nav-${index + 1}`} key={item.key} onClick={() => onOpen(item.key)}><span>{item.icon}</span><div><h3>{item.title}</h3><p>{item.text}</p></div><b>↗</b></button>)}</div></section>;
 };
 
-export const TripPlannerPage: React.FC<{ places: Destination[]; budgetStops: BudgetItineraryStop[]; hotelBookings: HotelBooking[]; onRemoveHotel: (id: string) => void; onRemoveBudgetStop: (stop: BudgetItineraryStop) => void; onBack: () => void; onRemoveCity: (id: number) => void; onAddCity: (id: number) => void; onOpen: (id: number) => void }> = ({ places, budgetStops, hotelBookings, onRemoveHotel, onRemoveBudgetStop, onBack, onRemoveCity, onAddCity, onOpen }) => {
+export const TripPlannerPage: React.FC<{ places: Destination[]; budgetStops: BudgetItineraryStop[]; hotelBookings: HotelBooking[]; importedDealStops: ImportedDealStop[]; importedDealStorageError?: string; sharedCityPlans: SharedCityItinerary[]; onClearSharedCityItinerary: (cityId: number) => void; onUpdateImportedDealStop: (id: string, schedule: string) => void; onRemoveImportedDealStop: (id: string) => void; onRemoveHotel: (id: string) => void; onRemoveBudgetStop: (stop: BudgetItineraryStop) => void; onBack: () => void; onRemoveCity: (id: number) => void; onAddCity: (id: number) => void; onOpen: (id: number) => void }> = ({ places, budgetStops, hotelBookings, importedDealStops, importedDealStorageError, sharedCityPlans, onClearSharedCityItinerary, onUpdateImportedDealStop, onRemoveImportedDealStop, onRemoveHotel, onRemoveBudgetStop, onBack, onRemoveCity, onAddCity, onOpen }) => {
+  const { t } = useLanguage();
   const [activeCityId, setActiveCityId] = useState<number | null>(null);
   const [newDestinationId, setNewDestinationId] = useState('');
-  const [initialPlan] = useState(readItineraryPlanResult);
-  const [itineraryPlan, setItineraryPlan] = useState<ItineraryPlan>(initialPlan.plan);
+  const [initialSharedState] = useState(readSharedItineraryResult);
+  const [itineraryPlan, setItineraryPlan] = useState<ItineraryPlan>(initialSharedState.state.planner);
   const [planDirty, setPlanDirty] = useState(false);
-  const [planStorageError, setPlanStorageError] = useState(initialPlan.error ? 'Dữ liệu lịch trình đã lưu không đọc được. Thay đổi mới sẽ lưu lại lịch trình.' : '');
+  const [planStorageError, setPlanStorageError] = useState(initialSharedState.error ? 'Dữ liệu lịch trình đã lưu không đọc được. Thay đổi mới sẽ lưu lại lịch trình.' : '');
   useEffect(() => {
-    setItineraryPlan((current) => reconcileItineraryStops(current, places.map((place) => place.id)));
-  }, [places]);
+    const reconciled = reconcileItineraryStops(itineraryPlan, places.map((place) => place.id));
+    if (reconciled !== itineraryPlan) {
+      setItineraryPlan(reconciled);
+      setPlanDirty(true);
+    }
+  }, [places, itineraryPlan]);
+  useEffect(() => subscribeToSharedItinerary((result) => {
+    setItineraryPlan((current) => JSON.stringify(current) === JSON.stringify(result.state.planner) ? current : result.state.planner);
+    setPlanDirty(false);
+    setPlanStorageError(result.error ? 'Dữ liệu lịch trình đã lưu không đọc được. Thay đổi mới sẽ lưu lại lịch trình.' : '');
+  }), []);
   useEffect(() => {
     if (!planDirty) return;
-    setPlanStorageError(writeItineraryPlan(itineraryPlan) ? '' : 'Không thể lưu lịch trình vào bộ nhớ thiết bị.');
+    const result = saveSharedPlannerPlan(itineraryPlan);
+    setPlanStorageError(result.saved ? '' : 'Không thể lưu lịch trình vào bộ nhớ thiết bị.');
   }, [itineraryPlan, planDirty]);
   const dateErrors = validateTravelDateRange(itineraryPlan.startDate, itineraryPlan.endDate);
   const travelDays = getTravelDayCount(itineraryPlan.startDate, itineraryPlan.endDate);
@@ -111,25 +127,41 @@ export const TripPlannerPage: React.FC<{ places: Destination[]; budgetStops: Bud
     </section>;
   }
   return <section className="trip-planner-page">
-    <button className="place-detail-back" onClick={onBack}>← Quay lại khám phá</button>
-    <div className="trip-planner-hero"><span>✈</span><p className="section-kicker">KABOCHA · CHUYẾN ĐI CỦA BẠN</p><h1>Lịch trình của tôi</h1><p>Chọn một thành phố để mở lịch trình và các mục ngân sách đã lưu bên trong.</p><strong>{places.length} điểm đến</strong></div>
+    <button className="place-detail-back" onClick={onBack}>← {t('planner.backExplore')}</button>
+    <div className="trip-planner-hero"><span>✈</span><p className="section-kicker">KABOCHA · {t('nav.planner')}</p><h1>{t('planner.title')}</h1><p>{t('planner.emptyMessage')}</p><strong>{places.length} · {t('nav.destinations')}</strong></div>
     <section className="planner-date-range" aria-labelledby="planner-date-range-title">
-      <div><p className="section-kicker">THỜI GIAN CHUYẾN ĐI</p><h2 id="planner-date-range-title">Chọn ngày khởi hành</h2><p>Ngày dừng và lịch trong ngày được lưu trên thiết bị này.</p></div>
+      <div><p className="section-kicker">{t('planner.tripDates')}</p><h2 id="planner-date-range-title">{t('planner.chooseDeparture')}</h2><p>{t('planner.dateHint')}</p></div>
       <div className="planner-date-inputs">
-        <label htmlFor="planner-start-date">Ngày bắt đầu<input id="planner-start-date" type="date" value={itineraryPlan.startDate} onChange={(event) => updateTravelDate('startDate', event.target.value)}/></label>
-        <label htmlFor="planner-end-date">Ngày kết thúc<input id="planner-end-date" type="date" min={itineraryPlan.startDate || undefined} value={itineraryPlan.endDate} onChange={(event) => updateTravelDate('endDate', event.target.value)}/></label>
+        <label htmlFor="planner-start-date">{t('planner.departure')}<input id="planner-start-date" type="date" value={itineraryPlan.startDate} onChange={(event) => updateTravelDate('startDate', event.target.value)}/></label>
+        <label htmlFor="planner-end-date">{t('planner.returnDate')}<input id="planner-end-date" type="date" min={itineraryPlan.startDate || undefined} value={itineraryPlan.endDate} onChange={(event) => updateTravelDate('endDate', event.target.value)}/></label>
       </div>
       {dateErrors.startDate && <p className="planner-validation-error" role="alert">{dateErrors.startDate}</p>}
       {dateErrors.endDate && <p className="planner-validation-error" role="alert">{dateErrors.endDate}</p>}
       {planStorageError && <p className="planner-validation-error" role="alert">{planStorageError}</p>}
     </section>
+    {importedDealStops.length > 0 && <section className="planner-imported-deals" aria-labelledby="planner-imported-deals-title">
+      <div className="planner-imported-deals-heading"><div><p className="section-kicker">KABOCHA TRAVEL DEALS</p><h2 id="planner-imported-deals-title">Điểm dừng từ gói lịch trình</h2></div><span>{importedDealStops.length} mục</span></div>
+      <p className="planner-imported-deals-note">Lịch trình số gợi ý; các mục này có thể chỉnh sửa hoặc xóa riêng. Thời điểm và thời lượng không phải lịch vận hành được xác nhận.</p>
+      {importedDealStorageError && <p className="planner-validation-error" role="alert">{importedDealStorageError}</p>}
+      <div className="planner-imported-deal-list">{importedDealStops.map((importedStop) => {
+        const stop = getDealStop(importedStop);
+        if (!stop) return null;
+        const packageTitle = findTravelDeal(importedStop.packageId)?.title;
+        return <article className="planner-imported-deal-stop" key={importedStop.id}>
+          <div><span>{`NGÀY ${importedStop.day} · ${importedStop.schedule}`}</span><h3>{stop.placeName}</h3><p>{stop.description}</p><small>{stop.duration} · thời gian di chuyển chưa được xác minh</small><a href={stop.mapUrl} target="_blank" rel="noreferrer">Mở vị trí trên bản đồ ↗</a></div>
+          <label htmlFor={`deal-stop-schedule-${importedStop.id}`}>Lịch gợi ý<input id={`deal-stop-schedule-${importedStop.id}`} type="text" maxLength={500} value={importedStop.schedule} onChange={(event) => onUpdateImportedDealStop(importedStop.id, event.target.value)}/></label>
+          <button type="button" className="planner-remove-destination" onClick={() => onRemoveImportedDealStop(importedStop.id)} aria-label={`Xóa ${stop.placeName} khỏi lịch trình`}>Xóa điểm dừng</button>
+          {packageTitle && <span className="planner-imported-deal-package">{packageTitle}</span>}
+        </article>;
+      })}</div>
+    </section>}
     <BudgetExpenseTracker travelDays={travelDays}/>
     <form className="planner-add-destination-form" onSubmit={handleAddDestination}>
-      <label htmlFor="planner-add-destination">Thêm điểm đến<select id="planner-add-destination" value={newDestinationId} onChange={(event) => setNewDestinationId(event.target.value)} disabled={!availableDestinations.length}>
-        <option value="">Chọn thành phố...</option>
+      <label htmlFor="planner-add-destination">{t('planner.addCity')}<select id="planner-add-destination" value={newDestinationId} onChange={(event) => setNewDestinationId(event.target.value)} disabled={!availableDestinations.length}>
+        <option value="">{t('planner.chooseCity')}</option>
         {availableDestinations.map((place) => <option key={place.id} value={place.id}>{place.name} · {place.region}</option>)}
       </select></label>
-      <button type="submit" className="button-primary" disabled={!newDestinationId}>Thêm vào lịch trình <span>＋</span></button>
+      <button type="submit" className="button-primary" disabled={!newDestinationId}>{t('planner.addButton')} <span>＋</span></button>
       {!availableDestinations.length && <p role="status">Tất cả điểm đến hiện có đã được thêm.</p>}
     </form>
     {orderedPlaces.length ? <div className="trip-planner-list">{orderedPlaces.map((place, index) => {
@@ -157,7 +189,28 @@ export const TripPlannerPage: React.FC<{ places: Destination[]; budgetStops: Bud
           </div>
         </div>
       </article>;
-    })}</div> : <div className="trip-planner-empty"><span>♡</span><h2>Lịch trình của bạn đang trống</h2><p>Thêm một thành phố ở phía trên hoặc quay lại bản đồ để lưu điểm đến yêu thích.</p><button className="button-primary" onClick={onBack}>Khám phá thành phố <span>↗</span></button></div>}
+    })}</div> : <div className="trip-planner-empty"><span>♡</span><h2>{t('planner.emptyTitle')}</h2><p>{t('planner.emptyMessage')}</p><button className="button-primary" onClick={onBack}>{t('home.exploreDestinations')} <span>↗</span></button></div>}
+    {sharedCityPlans.length > 0 && <section className="planner-shared-itineraries" aria-labelledby="planner-shared-itineraries-title">
+      <div className="planner-imported-deals-heading"><div><p className="section-kicker">MY ITINERARY · ĐỒNG BỘ</p><h2 id="planner-shared-itineraries-title">Lịch trình chi tiết đã tạo</h2></div><span>{sharedCityPlans.length} lịch</span></div>
+      <p className="planner-imported-deals-note">Lịch trình được lưu chung trên thiết bị này. Chỉnh sửa ngày và ghi chú tại các điểm dừng bên trên sẽ đồng bộ ngược lại với My Itinerary.</p>
+      {sharedCityPlans.map((plan) => {
+        const city = destinations.find((place) => place.id === plan.cityId);
+        if (!city) return null;
+        return <article className="planner-shared-city-plan" key={plan.cityId}>
+          <header><div><span>{plan.days} ngày · {city.region}</span><h3>{city.emoji} {city.name}</h3></div>
+            <button type="button" className="planner-remove-destination" onClick={() => onClearSharedCityItinerary(plan.cityId)}>Xóa lịch trình chi tiết</button>
+          </header>
+          {plan.itinerary.map((day, index) => {
+            const destination = destinations.find((place) => place.id === day.destinationId);
+            return <section className="planner-shared-day" key={`${plan.cityId}-${index}-${day.destinationId}`}>
+              <h4>Ngày {index + 1} · {day.theme}{destination ? ` · ${destination.name}` : ''}</h4>
+              <p>{day.intro}</p>
+              {day.items.length > 0 && <ol>{day.items.map((item, itemIndex) => <li key={`${item.time}-${itemIndex}`}><time>{item.time}</time> <strong>{item.title}</strong><span> · {item.duration}</span><p>{item.detail}</p></li>)}</ol>}
+            </section>;
+          })}
+        </article>;
+      })}
+    </section>}
   </section>;
 };
 

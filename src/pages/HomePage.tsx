@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import destinations, { Destination } from '../data/destinations';
+import destinations from '../data/destinations';
 import travelGuides from '../data/travelGuides';
 import { NearbyPlace } from '../data/nearbyPlaces';
 import { getNaverMapUrl } from '../utils/naverMaps';
-import { SiteLanguage, ServiceKind, TripStyleKey, BudgetItineraryStop, HotelBooking } from '../types';
+import { ServiceKind, TripStyleKey, BudgetItineraryStop, HotelBooking } from '../types';
 import { LANGUAGE_STORAGE_KEY, readSiteLanguage, readStoredJSON, writeStoredJSON, BUDGET_ITINERARY_STORAGE_KEY, HOTEL_ITINERARY_STORAGE_KEY } from '../utils/storage';
 import { applyGoogleLanguage } from '../utils/googleTranslate';
 import { tripStyleOptions } from '../data/tripStyleCatalog';
@@ -11,24 +11,44 @@ import { useRegionPhoto } from '../components/RegionImage';
 import { mapCoordinates, readTravelRoute, budgetOptions, formatKrw, shoppingOptions, getBudgetVenues, getBudgetExperience, spotCoverImage, spotMood, destinationMood, allNearbyPlaces, getStylePlaces, getBudgetFood, getBudgetPlaces, naverSearch } from '../utils/travelHelpers';
 import { TripStylePicker, ServiceNavigation, TripPlannerPage } from '../components/TripPlanning';
 import { ServiceDetailPage, TravelerExperiences, LocalExperienceGuide, SpotBudgetAnalysis, BudgetBreakdown } from '../components/ServiceViews';
+import NotFoundPage from '../components/NotFoundPage';
 import { NearbyPlaceCard, MapLocation } from '../components/MapParts';
+import { TravelDealsCatalogPage, TravelDealDetailPage, TravelDealsHomeSection } from '../components/TravelDeals';
+import { findTravelDeal } from '../data/travelDeals';
+import { ImportedDealStop } from '../types/travelDeals';
+import { addDealToPlanner, readDealFavorites, readImportedDealStops, removeImportedDealStop, updateImportedDealStop, writeDealFavorites, writeImportedDealStops } from '../utils/travelDeals';
+import { readSharedItineraryResult, removeSharedPlannerDestination, setSharedSelectedDestinations, subscribeToSharedItinerary, clearSharedCityItinerary } from '../utils/sharedItinerary';
+import { isSupportedTravelPath } from '../utils/pageRoutes';
+import { useLanguage } from '../i18n/LanguageContext';
+import { supportedLanguages } from '../i18n/translations';
+
+const readTravelDealId = () => {
+  const match = window.location.pathname.match(/^\/deals\/([^/]+)\/?$/);
+  if (!match) return null;
+  try {
+    const packageId = decodeURIComponent(match[1]);
+    return findTravelDeal(packageId) ? packageId : null;
+  } catch {
+    return null;
+  }
+};
 
 const HomePage: React.FC = () => {
   const initialRoute = readTravelRoute();
+  const [notFound, setNotFound] = useState(() => !isSupportedTravelPath(window.location.pathname));
   const [showPlanner, setShowPlanner] = useState(window.location.pathname.replace(/\/$/, '') === '/planner');
+  const [showDeals, setShowDeals] = useState(window.location.pathname.replace(/\/$/, '') === '/deals');
+  const [detailDealId, setDetailDealId] = useState<string | null>(readTravelDealId);
+  const [initialDealFavorites] = useState(readDealFavorites);
+  const [dealFavorites, setDealFavorites] = useState<string[]>(initialDealFavorites.favorites);
+  const [dealFavoritesStorageError, setDealFavoritesStorageError] = useState(initialDealFavorites.error ? 'Dữ liệu gói đã lưu không hợp lệ hoặc không đọc được; danh sách đã lưu có thể cần được chọn lại.' : '');
+  const [initialImportedDealStops] = useState(readImportedDealStops);
+  const [importedDealStops, setImportedDealStops] = useState<ImportedDealStop[]>(initialImportedDealStops.stops);
+  const [importedDealStorageError, setImportedDealStorageError] = useState(initialImportedDealStops.error ? 'Dữ liệu gói trong planner không hợp lệ hoặc không đọc được; các mục hợp lệ vẫn được giữ lại.' : '');
   const [detailService, setDetailService] = useState<ServiceKind | null>(initialRoute.service);
-  const [language, setLanguage] = useState<SiteLanguage>(readSiteLanguage);
-  const [selected, setSelected] = useState<number[]>(() => {
-    const stored = readStoredJSON<unknown>('kabocha-saved-destinations-v1', []);
-    if (!Array.isArray(stored)) return [];
-    const ids = stored.flatMap((item): number[] => {
-      if (typeof item === 'number' && Number.isInteger(item)) return [item];
-      if (!item || typeof item !== 'object') return [];
-      const id = Number((item as Partial<Destination>).id);
-      return Number.isInteger(id) ? [id] : [];
-    }).filter((id) => destinations.some((place) => place.id === id));
-    return Array.from(new Set(ids));
-  });
+  const { language, setLanguage, t } = useLanguage();
+  const [sharedItinerary, setSharedItinerary] = useState(readSharedItineraryResult);
+  const [selected, setSelected] = useState<number[]>(() => sharedItinerary.state.selectedDestinationIds);
   const [budgetItineraryStops, setBudgetItineraryStops] = useState<BudgetItineraryStop[]>(() => {
     const saved = readStoredJSON<unknown>(BUDGET_ITINERARY_STORAGE_KEY, []);
     return Array.isArray(saved) ? saved.filter((stop): stop is BudgetItineraryStop => !!stop && typeof stop === 'object' && destinations.some((place) => place.id === (stop as BudgetItineraryStop).destinationId) && typeof (stop as BudgetItineraryStop).name === 'string' && typeof (stop as BudgetItineraryStop).koreanName === 'string' && typeof (stop as BudgetItineraryStop).description === 'string' && typeof (stop as BudgetItineraryStop).budget === 'string' && ((stop as BudgetItineraryStop).estimatedCost === undefined || typeof (stop as BudgetItineraryStop).estimatedCost === 'number' && Number.isFinite((stop as BudgetItineraryStop).estimatedCost))) : [];
@@ -49,6 +69,12 @@ const HomePage: React.FC = () => {
   const [tripStyle, setTripStyle] = useState<TripStyleKey>('all');
   const [reviewPlaceId, setReviewPlaceId] = useState(1);
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => subscribeToSharedItinerary((result) => {
+    setSharedItinerary(result);
+    setSelected((current) => JSON.stringify(current) === JSON.stringify(result.state.selectedDestinationIds)
+      ? current
+      : result.state.selectedDestinationIds);
+  }), []);
   useEffect(() => {
     const hideGoogleToolbar = () => {
       document.querySelectorAll<HTMLElement>('.goog-te-banner-frame, iframe.goog-te-banner-frame, .goog-te-banner').forEach((toolbar) => {
@@ -105,6 +131,7 @@ const HomePage: React.FC = () => {
   const mapPlace = destinations.find((place) => place.id === mapPlaceId) || destinations[0];
   const mapHoverPlace = destinations.find((place) => place.id === mapHoverPlaceId);
   const detailPlace = destinations.find((place) => place.id === detailPlaceId);
+  const detailDeal = detailDealId ? findTravelDeal(detailDealId) : null;
   const activeRegionPhoto = useRegionPhoto(detailPlace || mapPlace);
   const detailGuide = detailPlace ? travelGuides[detailPlace.id] : null;
   const destinationHighlights = detailPlace ? allNearbyPlaces(detailPlace.id).slice(0, 3) : [];
@@ -113,20 +140,69 @@ const HomePage: React.FC = () => {
   const budgetExperience = detailPlace && budgetVenues ? getBudgetExperience(detailPlace.id, activeBudgetLevel, getBudgetPlaces(detailPlace.id, activeBudgetLevel), budgetVenues) : null;
   const toggle = (id: number) => setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   const removeCityFromItinerary = (id: number) => {
+    removeSharedPlannerDestination(id);
     setSelected((current) => current.filter((item) => item !== id));
     setBudgetItineraryStops((current) => current.filter((item) => item.destinationId !== id));
     setHotelBookings((current) => current.filter((item) => item.destinationId !== id));
+    setImportedDealStops((current) => current.filter((stop) => findTravelDeal(stop.packageId)?.destinationId !== id));
   };
   useEffect(() => {
-    const savedPlaces = destinations.filter((place) => selected.includes(place.id));
-    writeStoredJSON('kabocha-saved-destinations-v1', savedPlaces);
-  }, [selected]);
+    if (JSON.stringify(selected) !== JSON.stringify(sharedItinerary.state.selectedDestinationIds)) {
+      setSharedSelectedDestinations(selected);
+    }
+  }, [selected, sharedItinerary]);
   useEffect(() => {
     writeStoredJSON(BUDGET_ITINERARY_STORAGE_KEY, budgetItineraryStops);
   }, [budgetItineraryStops]);
   useEffect(() => {
     writeStoredJSON(HOTEL_ITINERARY_STORAGE_KEY, hotelBookings);
   }, [hotelBookings]);
+  useEffect(() => {
+    setDealFavoritesStorageError(writeDealFavorites(dealFavorites) ? '' : 'Không thể lưu các gói yêu thích vào bộ nhớ thiết bị.');
+  }, [dealFavorites]);
+  useEffect(() => {
+    setImportedDealStorageError(writeImportedDealStops(importedDealStops) ? '' : 'Không thể lưu gói lịch trình vào bộ nhớ thiết bị.');
+  }, [importedDealStops]);
+  const toggleDealFavorite = (id: string) => setDealFavorites((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  const addTravelDealToPlanner = (id: string) => {
+    const deal = findTravelDeal(id);
+    if (!deal) return false;
+    const result = addDealToPlanner(importedDealStops, deal);
+    if (!result.added) return false;
+    setImportedDealStops(result.stops);
+    setSelected((current) => current.includes(deal.destinationId) ? current : [...current, deal.destinationId]);
+    return true;
+  };
+  const openDeals = () => {
+    setNotFound(false);
+    setShowPlanner(false);
+    setShowDeals(true);
+    setDetailDealId(null);
+    setDetailPlaceId(null);
+    setDetailSpot(null);
+    setDetailService(null);
+    window.history.pushState({}, '', '/deals');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const openTravelDeal = (id: string) => {
+    if (!findTravelDeal(id)) return;
+    setNotFound(false);
+    setShowPlanner(false);
+    setShowDeals(false);
+    setDetailDealId(id);
+    setDetailPlaceId(null);
+    setDetailSpot(null);
+    setDetailService(null);
+    window.history.pushState({}, '', `/deals/${encodeURIComponent(id)}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const backToDeals = () => {
+    setNotFound(false);
+    setShowDeals(true);
+    setDetailDealId(null);
+    window.history.pushState({}, '', '/deals');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const addHotelBooking = (booking: HotelBooking) => setHotelBookings((current) => [...current.filter((item) => item.id !== booking.id), booking]);
   const addBudgetStop = (stop: BudgetItineraryStop) => {
     setSelected((current) => current.includes(stop.destinationId) ? current : [...current, stop.destinationId]);
@@ -137,7 +213,10 @@ const HomePage: React.FC = () => {
     });
   };
   const openDestination = (id: number) => {
+    setNotFound(false);
     setShowPlanner(false);
+    setShowDeals(false);
+    setDetailDealId(null);
     setMapPlaceId(id);
     setDetailPlaceId(id);
     setDetailSpot(null);
@@ -147,6 +226,7 @@ const HomePage: React.FC = () => {
   };
   const openSpot = (spot: NearbyPlace) => {
     if (!detailPlace) return;
+    setNotFound(false);
     setDetailSpot(spot);
     setDetailService(null);
     window.history.pushState({}, '', `/destination/${detailPlace.id}/${encodeURIComponent(spot.koreanName)}`);
@@ -154,13 +234,17 @@ const HomePage: React.FC = () => {
   };
   const backToDestination = () => {
     if (!detailPlace) return;
+    setNotFound(false);
     setDetailSpot(null);
     setDetailService(null);
     window.history.pushState({}, '', `/destination/${detailPlace.id}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const backToMap = () => {
+    setNotFound(false);
     setShowPlanner(false);
+    setShowDeals(false);
+    setDetailDealId(null);
     setDetailSpot(null);
     setDetailService(null);
     setDetailPlaceId(null);
@@ -168,7 +252,10 @@ const HomePage: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const openService = (service: ServiceKind, placeId = detailPlace?.id || mapPlaceId) => {
+    setNotFound(false);
     setShowPlanner(false);
+    setShowDeals(false);
+    setDetailDealId(null);
     setDetailPlaceId(placeId);
     setMapPlaceId(placeId);
     setDetailSpot(null);
@@ -177,7 +264,10 @@ const HomePage: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const openPlanner = () => {
+    setNotFound(false);
     setShowPlanner(true);
+    setShowDeals(false);
+    setDetailDealId(null);
     setDetailPlaceId(null);
     setDetailSpot(null);
     setDetailService(null);
@@ -185,7 +275,10 @@ const HomePage: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const closePlanner = () => {
+    setNotFound(false);
     setShowPlanner(false);
+    setShowDeals(false);
+    setDetailDealId(null);
     window.history.pushState({}, '', '/');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -193,7 +286,11 @@ const HomePage: React.FC = () => {
   React.useEffect(() => {
     const syncRoute = () => {
       const route = readTravelRoute();
-      setShowPlanner(window.location.pathname.replace(/\/$/, '') === '/planner');
+      const pathname = window.location.pathname.replace(/\/$/, '');
+      setNotFound(!isSupportedTravelPath(window.location.pathname));
+      setShowPlanner(pathname === '/planner');
+      setShowDeals(pathname === '/deals');
+      setDetailDealId(readTravelDealId());
       setDetailPlaceId(route.placeId);
       setMapPlaceId(route.placeId || 1);
       setDetailSpot(route.spot);
@@ -208,14 +305,14 @@ const HomePage: React.FC = () => {
       <a className="brand" href="/#home" aria-label="KABOCHA trang chủ"><span className="brand-mark">K</span><span>KABOCHA</span></a>
       <button className="menu-toggle" type="button" onClick={() => setMenuOpen((isOpen) => !isOpen)} aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'} aria-expanded={menuOpen} aria-controls="primary-navigation">☰</button>
       <nav id="primary-navigation" className={menuOpen ? 'nav-links open' : 'nav-links'}>
-        <a href="/#featured-destinations" onClick={() => setMenuOpen(false)}>Điểm đến</a><a href="/#map" onClick={() => setMenuOpen(false)}>Bản đồ</a><a href="/#experiences" onClick={() => setMenuOpen(false)}>Kinh nghiệm</a><a href="/#culture" onClick={() => setMenuOpen(false)}>Trải nghiệm văn hoá</a><a href="/planner" onClick={(event) => { event.preventDefault(); setMenuOpen(false); openPlanner(); }}>Lịch trình của tôi</a>
+        <a href="/#featured-destinations" onClick={() => setMenuOpen(false)}>{t('nav.destinations')}</a><a href="/#map" onClick={() => setMenuOpen(false)}>{t('nav.map')}</a><a href="/deals" onClick={(event) => { event.preventDefault(); setMenuOpen(false); openDeals(); }}>{t('nav.deals')}</a><a href="/#experiences" onClick={() => setMenuOpen(false)}>{t('nav.experiences')}</a><a href="/#culture" onClick={() => setMenuOpen(false)}>{t('nav.culture')}</a><a href="/planner" onClick={(event) => { event.preventDefault(); setMenuOpen(false); openPlanner(); }}>{t('nav.planner')}</a>
       </nav>
-      <label className="language-picker notranslate" translate="no" aria-label="Chọn ngôn ngữ"><span aria-hidden="true">文</span><select value={language} onChange={(event) => setLanguage(event.target.value as SiteLanguage)} aria-label="Chọn ngôn ngữ"><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="ko">한국어</option><option value="my">မြန်မာ</option><option value="mn">Монгол</option></select></label>
-      <a className="nav-cta" href="/#featured-destinations">Khám phá ngay <span>↗</span></a>
+      <label className="language-picker notranslate" translate="no" aria-label={t('language.select')}><span aria-hidden="true">🌐</span><select value={language} onChange={(event) => setLanguage(event.target.value as typeof language)} aria-label={t('language.select')}>{supportedLanguages.map((option) => <option value={option.code} key={option.code}>{option.flag} {option.name}</option>)}</select></label>
+      <a className="nav-cta" href="/deals" onClick={(event) => { event.preventDefault(); openDeals(); }}>{t('nav.explorePackages')} <span>↗</span></a>
     </header>
 
     <main id="home">
-      {showPlanner ? <TripPlannerPage places={destinations.filter((place) => selected.includes(place.id) || budgetItineraryStops.some((stop) => stop.destinationId === place.id) || hotelBookings.some((hotel) => hotel.destinationId === place.id))} budgetStops={budgetItineraryStops} hotelBookings={hotelBookings} onRemoveHotel={(id) => setHotelBookings((current) => current.filter((item) => item.id !== id))} onRemoveBudgetStop={(stop) => setBudgetItineraryStops((current) => current.filter((item) => !(item.destinationId === stop.destinationId && item.koreanName === stop.koreanName)))} onBack={closePlanner} onRemoveCity={removeCityFromItinerary} onAddCity={(id) => setSelected((current) => current.includes(id) ? current : [...current, id])} onOpen={openDestination}/> : detailService && detailPlace && detailGuide ? <ServiceDetailPage service={detailService} destination={detailPlace} guide={detailGuide} budgetLevel={budgetLevel} onBudgetChange={setBudgetLevel} customBudget={customBudgetAmount} onCustomBudgetChange={setCustomBudgetAmount} onBack={backToDestination} onOpenSpot={openSpot} budgetStops={budgetItineraryStops} onAddBudgetStop={addBudgetStop} onAddHotelBooking={addHotelBooking}/> : detailSpot && detailPlace ? <section className="place-detail-page spot-overview" aria-live="polite">
+      {notFound ? <NotFoundPage onGoHome={backToMap}/> : showPlanner ? <TripPlannerPage places={destinations.filter((place) => selected.includes(place.id) || budgetItineraryStops.some((stop) => stop.destinationId === place.id) || hotelBookings.some((hotel) => hotel.destinationId === place.id) || importedDealStops.some((stop) => findTravelDeal(stop.packageId)?.destinationId === place.id))} budgetStops={budgetItineraryStops} hotelBookings={hotelBookings} importedDealStops={importedDealStops} importedDealStorageError={importedDealStorageError} sharedCityPlans={Object.values(sharedItinerary.state.cityPlans)} onClearSharedCityItinerary={clearSharedCityItinerary} onUpdateImportedDealStop={(id, schedule) => setImportedDealStops((current) => updateImportedDealStop(current, id, schedule))} onRemoveImportedDealStop={(id) => setImportedDealStops((current) => removeImportedDealStop(current, id))} onRemoveHotel={(id) => setHotelBookings((current) => current.filter((item) => item.id !== id))} onRemoveBudgetStop={(stop) => setBudgetItineraryStops((current) => current.filter((item) => !(item.destinationId === stop.destinationId && item.koreanName === stop.koreanName)))} onBack={closePlanner} onRemoveCity={removeCityFromItinerary} onAddCity={(id) => setSelected((current) => current.includes(id) ? current : [...current, id])} onOpen={openDestination}/> : detailDeal ? <TravelDealDetailPage deal={detailDeal} favorites={dealFavorites} importedPackageIds={Array.from(new Set(importedDealStops.map((stop) => stop.packageId)))} onToggleFavorite={toggleDealFavorite} onAddToPlanner={addTravelDealToPlanner} onOpenPlanner={openPlanner} onBack={backToDeals} storageError={dealFavoritesStorageError || importedDealStorageError}/> : showDeals ? <TravelDealsCatalogPage favorites={dealFavorites} onToggleFavorite={toggleDealFavorite} onOpenDeal={openTravelDeal} onBack={backToMap} storageError={dealFavoritesStorageError}/> : detailService && detailPlace && detailGuide ? <ServiceDetailPage service={detailService} destination={detailPlace} guide={detailGuide} budgetLevel={budgetLevel} onBudgetChange={setBudgetLevel} customBudget={customBudgetAmount} onCustomBudgetChange={setCustomBudgetAmount} onBack={backToDestination} onOpenSpot={openSpot} budgetStops={budgetItineraryStops} onAddBudgetStop={addBudgetStop} onAddHotelBooking={addHotelBooking}/> : detailSpot && detailPlace ? <section className="place-detail-page spot-overview" aria-live="polite">
         <button className="place-detail-back" onClick={backToDestination}>← Quay lại {detailPlace.name}</button>
         <div className="spot-detail-cover" style={{ backgroundImage: `${spotMood(detailSpot)},url("${spotCoverImage(detailSpot, detailPlace)}")` }}>
           <span className="place-detail-region">{detailPlace.name} · {detailSpot.koreanName}</span>
@@ -279,12 +376,12 @@ const HomePage: React.FC = () => {
       </section> : <>
       <section className="hero map-hero" id="map">
         <div className="map-hero-heading">
-          <div className="eyebrow"><span className="eyebrow-dot"/> CẨM NANG DU LỊCH HÀN QUỐC <span className="hangul notranslate" translate="no">여행 시작!</span></div>
-          <h1>Chọn điểm đến,<br/><span>lên đường thôi.</span></h1>
-          <p>Khám phá những miền đất đáng nhớ, từ nhịp phố Seoul đến bờ biển Busan và thiên nhiên Jeju.</p>
+          <div className="eyebrow"><span className="eyebrow-dot"/>{t('home.eyebrow')} <span className="hangul notranslate" translate="no">여행 시작!</span></div>
+          <h1>{t('home.titleFirst')}<br/><span>{t('home.titleSecond')}</span></h1>
+          <p>{t('home.subtitle')}</p>
           <div className="map-hero-actions">
-            <a className="map-hero-primary" href="#featured-destinations">Khám phá điểm đến <span>↗</span></a>
-            <a className="map-hero-secondary" href="#map-explorer">Chọn trên bản đồ ↓</a>
+            <a className="map-hero-primary" href="#featured-destinations">{t('home.exploreDestinations')} <span>↗</span></a>
+            <a className="map-hero-secondary" href="#map-explorer">{t('home.chooseOnMap')} ↓</a>
           </div>
         </div>
         <div className="map-explorer" id="map-explorer">
@@ -301,7 +398,7 @@ const HomePage: React.FC = () => {
       <section className="featured-destinations" id="featured-destinations" aria-labelledby="featured-destinations-title">
         <div className="featured-destinations-inner">
           <div className="featured-destinations-heading">
-            <div><p className="section-kicker">BA ĐIỂM ĐẾN, BA SẮC THÁI <span>✳</span></p><h2 id="featured-destinations-title">Hàn Quốc theo cách của bạn.</h2></div>
+            <div><p className="section-kicker">BA ĐIỂM ĐẾN, BA SẮC THÁI <span>✳</span></p><h2 id="featured-destinations-title">{t('home.featuredTitle')}</h2></div>
             <p>Tìm cảm hứng cho hành trình tiếp theo — mỗi thành phố đều có nhịp điệu riêng để bạn khám phá.</p>
           </div>
           <div className="featured-destinations-grid">
@@ -321,6 +418,8 @@ const HomePage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      <TravelDealsHomeSection favorites={dealFavorites} onOpenDeals={openDeals} onOpenDeal={openTravelDeal} onToggleFavorite={toggleDealFavorite}/>
 
       <section className="intro-strip"><div><span className="strip-icon">✳</span><span>ĐI ĐÂU CŨNG ĐƯỢC, MIỄN LÀ ĐI CÙNG NHAU</span></div><div className="strip-items"><span className="notranslate" translate="no">맛있는 여행 <b>·</b></span><span>NHỮNG NGÀY ĐÁNG NHỚ <b>·</b></span><span className="notranslate" translate="no">다시 만나요</span></div></section>
 

@@ -19,9 +19,9 @@ This report compares the supplied original rubric scores with issues and evidenc
 ## 3. Deployment — original 5/10
 
 - **Issues reviewed:** static SPA hosting requires nested-route fallback and a supported Node runtime.
-- **Changes/evidence:** Vercel `vercel.json`, Netlify `netlify.toml`, `public/_redirects`, Vite `dist/` output, and `.nvmrc` specify the static build/deploy setup. Build/preview and nested-route checks are included in `TESTING.md`.
-- **Remaining limitations:** no public URL has been created or provided; Vercel/Netlify production deployment is therefore not claimed as complete.
-- **Manual verification:** deploy from a clean checkout and confirm direct navigation, refresh, and assets at the real host, then record the URL and commit.
+- **Changes/evidence:** Vercel `vercel.json`, Netlify `netlify.toml`, `public/_redirects`, Vite `dist/` output, and `.nvmrc` specify the static build/deploy setup. The owner provided the GitHub repository [bibimbo18/kabocha-korea-travel](https://github.com/bibimbo18/kabocha-korea-travel), Vercel as host, `main` as branch, and [the public site](https://kabocha-korea-travel.vercel.app/). On 2026-12-16, public HTTP checks returned 200 for the homepage, planner, destination, service, spot, and primary map assets. The owner reports an iPhone homepage check and direct `/planner` refresh.
+- **Remaining limitations:** provider build logs and deployed commit SHA were not inspected. The iPhone check and planner refresh are owner-reported, not independently performed in this session. This evidence does not establish that every feature, route, or device layout has been manually verified.
+- **Manual verification:** inspect the Vercel deployment log/commit, repeat nested-route refresh and feature checks on the live site, and record the verified release SHA.
 
 ## 4. Security and code quality — original 11/15
 
@@ -34,13 +34,13 @@ This report compares the supplied original rubric scores with issues and evidenc
 
 - **Issues reviewed:** the project chat could be mistaken for a live AI service; authorship/review history was not available.
 - **Changes/evidence:** the chat remains a deterministic rule-based helper with source/estimate/unavailable labels and no API key or backend. AI-assisted work and unverified student-review fields are stated in `README.md` and `TEAM_CONTRIBUTIONS.md`.
-- **Remaining limitations:** no evidence identifies which prior project code was AI-generated or which student independently reviewed it; the team must complete the review record honestly.
+- **Remaining limitations:** the visible branch/commit metadata does not identify which prior project code was AI-generated or which student independently reviewed it; the team must complete the review record honestly.
 - **Manual verification:** ask the team to review this report and record their own contributions and modifications; inspect the chat's behavior and network requests.
 
 ## 6. Team collaboration — original 5/10
 
-- **Issues reviewed:** no Git metadata, named roster, or contribution evidence was present in the project folder.
-- **Changes/evidence:** `TEAM_CONTRIBUTIONS.md` provides fields for actual names, responsibilities, work, and evidence without fabricating any.
-- **Remaining limitations:** this documentation does not create collaboration evidence or verify team membership.
-- **Manual verification:** complete the roster from team records, link real commits/PRs, and confirm each named member's work with them.
+- **Issues reviewed:** the local checkout tracks `main`/`origin/main`, and one latest commit is visible; pull request history and per-member contribution evidence were not reviewed.
+- **Changes/evidence:** the project owner supplied the names 응옌하투, 응웬티항, and 판탄투이 and stated that all three participate collaboratively. The roster and this limitation are recorded in `TEAM_CONTRIBUTIONS.md`, `README.md`, and `PROJECT_OVERVIEW.md`.
+- **Remaining limitations:** individual responsibilities, module ownership, and contribution evidence are still missing and were not independently verified. A roster does not itself establish individual contributions.
+- **Manual verification:** confirm the roster with team records and add only real, attributable commits/PRs or other evidence; ask each member to verify any responsibility recorded.
 

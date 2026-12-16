@@ -56,11 +56,11 @@ describe('App smoke test', () => {
   it('uses native language names and exposes the mobile menu state', () => {
     const html = renderToString(<App />);
 
-    expect(html).toMatch(/<option[^>]*value="vi"[^>]*>Tiếng Việt<\/option>/);
-    expect(html).toMatch(/<option[^>]*value="en"[^>]*>English<\/option>/);
-    expect(html).toMatch(/<option[^>]*value="ko"[^>]*>한국어<\/option>/);
-    expect(html).toMatch(/<option[^>]*value="my"[^>]*>မြန်မာ<\/option>/);
-    expect(html).toMatch(/<option[^>]*value="mn"[^>]*>Монгол<\/option>/);
+    expect(html).toMatch(/<option[^>]*value="vi"[^>]*>🇻🇳 Tiếng Việt<\/option>/);
+    expect(html).toMatch(/<option[^>]*value="en"[^>]*>🇬🇧 English<\/option>/);
+    expect(html).toMatch(/<option[^>]*value="ko"[^>]*>🇰🇷 한국어<\/option>/);
+    expect(html).toMatch(/<option[^>]*value="my"[^>]*>🇲🇲 မြန်မာဘာသာ<\/option>/);
+    expect(html).toMatch(/<option[^>]*value="mn"[^>]*>🇲🇳 Монгол хэл<\/option>/);
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('aria-controls="primary-navigation"');
   });

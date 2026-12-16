@@ -10,7 +10,14 @@ KABOCHA is a Vietnamese-first React single-page travel guide for South Korea. It
 - KRW expense tracker with five categories, estimates versus actual spending, traveler count, totals, and per-person/day calculations.
 - Five language choices: Vietnamese (default), English, Korean, Burmese, and Mongolian. Translation is delegated to the external Google Translate widget.
 - Rule-based travel helper using the bundled guide data; it is not a generative AI service.
+- KABOCHA Travel Deals: six itinerary packages displayed at ₩9,900, with package details, map-search links, filters, favorites, itinerary customization, and import into the existing planner.
 - Browser-local persistence for language, favorites, itinerary choices, lodging selections, reviews, itinerary dates/schedules, and expense records.
+
+### KABOCHA Travel Deals
+
+The ₩9,900 display is for the **digital itinerary content only**. Flights, accommodation, transport, attraction tickets, meals, and other trip costs are separate. Payment, checkout, and tour reservations are not implemented. Package stop times and visit durations are flexible suggestions; no live schedules or reliable transport durations are supplied. Additional travel costs use a broad existing KABOCHA planning range, not live or destination-specific quotes.
+
+The itinerary customizer is rule-based and uses the bundled attraction data; it is not AI. Favorites and imported deal stops are saved in versioned localStorage keys on this device. Imported stops remain editable/removable in `/planner`. Browse the catalog at `/deals`, then open a package at `/deals/<package-id>`.
 
 ## Requirements and local development
 
@@ -46,9 +53,9 @@ Checklist:
 4. Confirm `/`, `/planner`, `/destination/1`, and `/destination/1/service/hotels` load directly and after refresh.
 5. Confirm `/favicon.svg`, `/korea-map.svg`, and `/korea-travel-map.jpg` load from the deployed domain.
 6. Smoke-test language selection, the map, itinerary, budget tracker, and external map links.
-7. Record and verify the actual public URL before describing a deployment as live.
+7. For each deployment, record and verify its actual public URL before describing that release as live.
 
-**Public deployment:** none has been supplied or verified.
+**Public deployment:** [https://kabocha-korea-travel.vercel.app/](https://kabocha-korea-travel.vercel.app/) · Vercel, `main` branch (provided by the project owner). On 2026-12-16, HTTP checks from this session returned 200 for `/`, `/planner`, `/destination/1`, `/destination/1/service/hotels`, a Myeongdong detail route, and the favicon/map assets. The owner reports checking the homepage on iPhone and refreshing `/planner` after opening it directly; those device actions were not independently repeated here.
 
 See [DEPLOYMENT.md](./DEPLOYMENT.md) for owner-authorized GitHub import steps, provider settings, and the complete post-deployment checklist.
 
@@ -70,17 +77,32 @@ In `src/data/destinations.ts`, `name` is the display label, `englishName` is the
 
 ```text
 src/
-  pages/HomePage.tsx       application shell, client-side routes, map and page composition
-  components/              map, destination, service, planner, budget and chat UI
-  data/                    destination, nearby-place, guide and recommendation content
-  utils/                   routing, persistence, currency, map links and chat rules
-  types.ts                 shared application types
-  __tests__/               Vitest tests
+  pages/HomePage.tsx           application shell, client-side routes, map and page composition
+  components/TravelDeals.tsx   Travel Deals catalog, package details and customization
+  components/TripPlanning.tsx  city planner, imported package stops and expense tracker
+  data/travelDeals.ts          package data composed from existing destinations/attractions
+  utils/travelDeals.ts         filtering, customization, import and localStorage logic
+  types/travelDeals.ts         Travel Deals domain types
+  components/                 map, destination, service, budget and chat UI
+  data/                        destination, nearby-place, guide and recommendation content
+  utils/                       routing, persistence, currency, maps and chat rules
+  types.ts                     shared application types
+  __tests__/                   Vitest tests
 ```
 
 The project has no React Router dependency; route parsing and history handling live in the existing page/helper code. `KABOCHA.html` is a generated single-file artifact and is not the normal deployment entry point.
 
+## Team
+
+The official team roster, as provided by the project owner:
+
+- 응옌하투
+- 응웬티항
+- 판탄투이
+
+All three members participate in developing the project collaboratively. Individual roles, module ownership, and contribution evidence were not provided, so this README does not assign separate responsibilities. See [TEAM_CONTRIBUTIONS.md](./TEAM_CONTRIBUTIONS.md), the [team collaboration record](./TEAM_COLLABORATION.md), and the [team evidence checklist](./TEAM_EVIDENCE_CHECKLIST.md).
+
 ## AI assistance and team records
 
-AI-assisted changes in this working session include itinerary/expense persistence and validation, destination-name semantics, chatbot response labeling, tests, and project documentation. The repository does not contain evidence of which changes a student or team member independently reviewed or modified; complete that record in [TEAM_CONTRIBUTIONS.md](./TEAM_CONTRIBUTIONS.md) before submission. See [PROJECT_OVERVIEW.md](./PROJECT_OVERVIEW.md) for the architecture and known limitations.
+AI-assisted changes in this working session include itinerary/expense persistence and validation, destination-name semantics, chatbot response labeling, tests, and project documentation. The local checkout now tracks the owner's `main` branch, but this deployment update did not review the full commit/pull-request history or verify which changes a student or team member independently reviewed or modified. Complete that record in [TEAM_CONTRIBUTIONS.md](./TEAM_CONTRIBUTIONS.md) before submission. See [PROJECT_OVERVIEW.md](./PROJECT_OVERVIEW.md) for the architecture and known limitations.
 
