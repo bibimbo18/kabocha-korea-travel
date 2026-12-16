@@ -1,6 +1,6 @@
 # KABOCHA
 
-KABOCHA is a Vietnamese-first travel guide for exploring destinations in South Korea. It is a React 17 and TypeScript single-page app built with Vite.
+KABOCHA is a Korean-default travel guide for exploring destinations in South Korea. It is a React 17 and TypeScript single-page app built with Vite.
 
 ## Main features
 
@@ -9,7 +9,7 @@ KABOCHA is a Vietnamese-first travel guide for exploring destinations in South K
 - Budget recommendations, hotel and food search links, and a multi-day itinerary planner with KRW cost estimates.
 - A personal itinerary grouped by city, with saved favorites, hotel bookings, and budget selections.
 - Travel-style recommendations, photo guidance, and weather-sensitive Plan A / Plan B suggestions.
-- Review forms, a rule-based travel chat helper, and Vietnamese, English, Korean, Burmese, and Mongolian translation controls.
+- Review forms, a rule-based travel chat helper, and Vietnamese, English, Korean, Burmese, and Mongolian translation controls. Korean is the default; the selected language is stored in `localStorage` under `kabocha-language`.
 
 ## Run locally
 
@@ -29,7 +29,7 @@ npm run build
 npm run preview
 ```
 
-The production site is written to `dist/`. Static hosts should rewrite application routes such as `/planner` and `/destination/...` to `index.html` so direct visits and page refreshes work.
+The production site is written to `dist/`. Static hosts should rewrite application routes such as `/planner`, `/destination/...`, `/deals`, and `/deals/seoul-city-escape` to `index.html` so direct visits and page refreshes work.
 
 ## Data and service limits
 
